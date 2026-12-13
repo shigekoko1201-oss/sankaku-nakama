@@ -1,33 +1,807 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>アプリ名</title>
-  <style>
-    :root { --bg: #fffdf7; --fg: #222; --accent: #2a7ae2; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg);
-      font-family: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
-      display: grid; place-items: center; padding: 16px;
-    }
-    h1 { font-size: clamp(28px, 5vw, 56px); margin: 0 0 16px; }
-    button {
-      font: inherit; font-size: clamp(20px, 3vw, 32px); padding: 12px 32px;
-      border: none; border-radius: 12px; background: var(--accent); color: #fff; cursor: pointer;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>三角形のなかま分け</title>
+<style>
+  :root {
+    --blue: #2f6fd6; --yellow: #f0bd00; --red: #e0362c;
+    --ink: #333; --sub: #777; --line: #e3ddd2; --bg: #fbf7ef; --accent: #f4a300; --accent-d: #d98c00;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Hiragino Sans", "Meiryo", sans-serif;
+    color: var(--ink); background: var(--bg);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  input { font: inherit; }
+
+  /* ---------- ヘッダー ---------- */
+  header {
+    display: flex; align-items: center; gap: 14px; padding: 8px 14px;
+    background: var(--accent); color: #fff; flex-wrap: wrap;
+  }
+  header h1 { font-size: 20px; margin: 0; white-space: nowrap; }
+  .tabs { display: flex; gap: 6px; }
+  .tab {
+    border: none; border-radius: 22px; padding: 8px 18px; font-size: 17px; font-weight: bold;
+    background: rgba(255,255,255,.35); color: #fff;
+  }
+  .tab.on { background: #fff; color: var(--accent-d); }
+  .legend { display: flex; gap: 10px; margin-left: auto; background: #fff; color: var(--ink); border-radius: 22px; padding: 5px 14px; }
+  .legend span { display: flex; align-items: center; gap: 5px; font-size: 15px; font-weight: bold; white-space: nowrap; }
+  .legend i { display: inline-block; height: 8px; border-radius: 4px; }
+  .switch { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: bold; white-space: nowrap; }
+  .switch input { display: none; }
+  .switch b { width: 46px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.4); position: relative; transition: background .2s; }
+  .switch b::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .2s; }
+  .switch input:checked + b { background: #3b9a4c; }
+  .switch input:checked + b::after { left: 23px; }
+  .reset { border: 2px solid #fff; background: transparent; color: #fff; border-radius: 10px; padding: 5px 10px; font-size: 14px; }
+
+  main { flex: 1; min-height: 0; display: none; }
+  main.on { display: grid; }
+
+  /* ---------- つくる ---------- */
+  #make { grid-template-columns: 160px 1fr; grid-template-rows: 1fr auto; }
+  .bundles { grid-row: 1; display: flex; flex-direction: column; gap: 12px; padding: 14px 10px; background: #fff; border-right: 2px solid var(--line); }
+  .bundles-title { font-size: 14px; color: var(--sub); text-align: center; }
+  .bundle {
+    border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: 8px 6px 4px;
+    display: flex; flex-direction: column; align-items: center; touch-action: none;
+  }
+  .bundle:active { background: #fff6e0; }
+  .bundle span { font-size: 15px; font-weight: bold; }
+  .benchwrap { grid-row: 1; display: flex; flex-direction: column; min-height: 0; padding: 10px 14px 6px; gap: 8px; }
+  .modes { display: flex; gap: 0; align-self: center; border: 2px solid var(--accent); border-radius: 24px; overflow: hidden; background: #fff; }
+  .modes button { border: none; background: #fff; padding: 7px 22px; font-size: 16px; font-weight: bold; color: var(--accent-d); }
+  .modes button.on { background: var(--accent); color: #fff; }
+  #bench { flex: 1; min-height: 0; width: 100%; background: #fff; border: 2px dashed #d8cfbf; border-radius: 16px; touch-action: none; display: block; }
+  .benchbar { display: flex; gap: 10px; align-items: center; min-height: 52px; }
+  .msg { flex: 1; font-size: 17px; font-weight: bold; color: #5a4a2a; }
+  .btn { border: 2px solid #cfc6b6; background: #fff; border-radius: 12px; padding: 9px 16px; font-size: 16px; font-weight: bold; }
+  .btn:disabled { opacity: .35; }
+  .btn.main { background: #3b9a4c; border-color: #3b9a4c; color: #fff; font-size: 18px; padding: 10px 22px; }
+  .strip { grid-column: 1 / 3; grid-row: 2; background: #fff; border-top: 2px solid var(--line); display: flex; gap: 8px; padding: 8px 12px; overflow-x: auto; align-items: center; min-height: 112px; }
+  .strip .empty { color: var(--sub); font-size: 15px; }
+  .mini { position: relative; flex: 0 0 auto; border: 2px solid var(--line); border-radius: 12px; background: #fffdf8; }
+  .mini .del { position: absolute; top: -6px; right: -6px; width: 28px; height: 28px; border-radius: 50%; border: none; background: #8a8a8a; color: #fff; font-size: 16px; line-height: 28px; padding: 0; }
+
+  /* ---------- なかま分け ---------- */
+  #sort { grid-template-columns: minmax(300px, 36%) 1fr; }
+  .shelf { background: #fff; border-right: 2px solid var(--line); padding: 10px; overflow-y: auto; }
+  .area-title { font-size: 16px; font-weight: bold; color: #6a5a3a; margin: 2px 4px 8px; }
+  .cards { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; min-height: 130px; }
+  .shelf .cards { min-height: calc(100% - 40px); }
+  .shelf .note { color: var(--sub); font-size: 15px; padding: 8px; }
+  .boxes { padding: 12px; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; }
+  .box { background: #fff; border: 3px solid #c9dbef; border-radius: 16px; padding: 8px; min-height: 190px; display: flex; flex-direction: column; }
+  .box.over, .shelf.over { background: #fff3d6; border-color: var(--accent); }
+  .boxhead { display: flex; gap: 6px; margin-bottom: 6px; }
+  .boxhead input { flex: 1; min-width: 0; border: 2px solid #c9dbef; border-radius: 10px; padding: 7px 10px; font-size: 17px; font-weight: bold; -webkit-user-select: text; user-select: text; }
+  .boxhead button { border: none; background: #eee; border-radius: 10px; width: 40px; font-size: 18px; }
+  .box .cards { flex: 1; }
+  .addbox { border: 3px dashed #c9dbef; background: transparent; border-radius: 16px; min-height: 190px; font-size: 20px; font-weight: bold; color: #6c8db3; }
+  .addbox:disabled { opacity: .35; }
+  .card { border: 2px solid var(--line); border-radius: 12px; background: #fffdf8; touch-action: none; }
+  .card.sel { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(244,163,0,.35); }
+  .card svg, .mini svg { display: block; }
+  .ghost { position: fixed; pointer-events: none; z-index: 50; opacity: .9; transform: scale(1.08); box-shadow: 0 8px 20px rgba(0,0,0,.25); }
+  .card.dragging { opacity: .3; }
+
+  .toolbar {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 40;
+    display: none; gap: 8px; align-items: center; background: #fff; border: 2px solid var(--accent);
+    border-radius: 18px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(0,0,0,.18);
+  }
+  .toolbar.on { display: flex; }
+  .toolbar .btn { padding: 9px 14px; }
+  .toolbar .hint { font-size: 15px; font-weight: bold; color: var(--accent-d); padding: 0 6px; }
+</style>
 </head>
 <body>
-  <main>
-    <h1>アプリ名</h1>
-    <button type="button" id="start">はじめる</button>
-  </main>
-  <script>
-    document.getElementById("start").addEventListener("click", () => {
-      alert("ここに アプリの なかみを つくります");
+<header>
+  <h1>三角形のなかま分け</h1>
+  <div class="tabs">
+    <button class="tab on" data-tab="make">つくる</button>
+    <button class="tab" data-tab="sort">なかま分け</button>
+  </div>
+  <div class="legend" id="legend"></div>
+  <label class="switch"><input type="checkbox" id="showLen"><b></b>長さを見る</label>
+  <button class="reset" id="reset">はじめから</button>
+</header>
+
+<main id="make" class="on">
+  <div class="bundles" id="bundles">
+    <div class="bundles-title">ストロー</div>
+  </div>
+  <div class="benchwrap">
+    <div class="modes" id="modes">
+      <button data-mode="finger">ゆびでつなぐ</button>
+      <button data-mode="select">えらんで作る</button>
+    </div>
+    <svg id="bench"></svg>
+    <div class="benchbar">
+      <div class="msg" id="msg"></div>
+      <button class="btn" id="undo">とりけす</button>
+      <button class="btn" id="clear">やりなおす</button>
+      <button class="btn main" id="place">できた！ ならべる</button>
+    </div>
+  </div>
+  <div class="strip" id="strip"></div>
+</main>
+
+<main id="sort">
+  <div class="shelf" id="shelf" data-drop="shelf">
+    <div class="area-title">つくった三角形</div>
+    <div class="cards" id="shelfCards"></div>
+  </div>
+  <div class="boxes" id="boxes"></div>
+</main>
+
+<div class="toolbar" id="toolbar"></div>
+
+<script src="logic.js"></script>
+<script>
+(function () {
+  'use strict';
+  const L = window.SankakuLogic;
+  const HEX = { blue: '#2f6fd6', yellow: '#f0bd00', red: '#e0362c' };
+  const NS = 'http://www.w3.org/2000/svg';
+  const BS = 18;            // つくる台：1cm = 18px
+  const SNAP = 36;          // つなぐときに吸いつく距離
+  const CLOSE = 50;         // 三角形がとじる距離
+  const CARD = { w: 128, h: 128, sc: 8 };
+  const MINI = { w: 92, h: 92, sc: 5.6 };
+
+  let state = L.loadState(localStorage) || L.emptyState();
+  const save = () => L.saveState(localStorage, state);
+  let tab = 'make';
+  let selected = null;      // なかま分けで選んでいる三角形
+  let picking = false;      // つるす点を選んでいるところ
+  let swingId = null;       // つるした直後でゆらす三角形
+
+  const $ = (id) => document.getElementById(id);
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // ---------- ヘッダー ----------
+  for (const c of L.COLORS) {
+    const s = document.createElement('span');
+    s.innerHTML = `<i style="width:${L.LEN[c] * 4}px;background:${HEX[c]}"></i>${L.LEN[c]}cm`;
+    $('legend').appendChild(s);
+  }
+  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  function setTab(t) {
+    tab = t;
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    $('make').classList.toggle('on', t === 'make');
+    $('sort').classList.toggle('on', t === 'sort');
+    selected = null; picking = false;
+    renderAll();
+  }
+  $('showLen').checked = state.showLen;
+  $('showLen').addEventListener('change', () => { state.showLen = $('showLen').checked; save(); renderAll(); });
+  $('reset').addEventListener('click', () => {
+    if (!confirm('はじめからにしますか？\nつくった三角形も、なかま分けも、ぜんぶ消えます。')) return;
+    L.clearState(localStorage);
+    state = L.emptyState();
+    $('showLen').checked = false;
+    selected = null; picking = false;
+    resetBench();
+    renderAll();
+  });
+
+  // ---------- 三角形の絵 ----------
+  // 三角形を size の箱に描いた点（画面座標）と、ゆらし用の情報を返す
+  function layoutTri(t, size) {
+    const base = L.triVerts(L.lensOf(t.sides)).map((p) => ({ x: p.x * size.sc, y: p.y * size.sc }));
+    if (t.hang !== null) {
+      const hr = L.hangRotation(t.sides, t.hang);
+      const pv = base[t.hang];
+      const r = L.rotatePts(base, hr, pv);
+      const dx = size.w / 2 - pv.x, dy = 16 - pv.y;
+      return { pts: r.map((p) => ({ x: p.x + dx, y: p.y + dy })), pin: { x: size.w / 2, y: 16 }, swingFrom: L.normDeg(t.rot - hr) };
+    }
+    const g = L.centroid(base);
+    const r = L.rotatePts(base, t.rot, g);
+    return { pts: r.map((p) => ({ x: p.x - g.x + size.w / 2, y: p.y - g.y + size.h / 2 })) };
+  }
+
+  function drawEdges(g, pts, sides, width, showLen) {
+    const c = L.centroid(pts);
+    for (let i = 0; i < 3; i++) {
+      const a = pts[i], b = pts[(i + 1) % 3];
+      el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: HEX[sides[i]], 'stroke-width': width, 'stroke-linecap': 'round' }, g);
+    }
+    for (const p of pts) el('circle', { cx: p.x, cy: p.y, r: width * 0.42, fill: '#7a6a55' }, g);
+    if (showLen) {
+      for (let i = 0; i < 3; i++) {
+        const a = pts[i], b = pts[(i + 1) % 3];
+        const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const d = Math.hypot(m.x - c.x, m.y - c.y) || 1;
+        const off = 11 + width / 2;
+        const t = el('text', {
+          x: m.x + ((m.x - c.x) / d) * off, y: m.y + ((m.y - c.y) / d) * off,
+          'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 12, 'font-weight': 'bold',
+          fill: '#333', stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke',
+        }, g);
+        t.textContent = L.LEN[sides[i]] + 'cm';
+      }
+    }
+  }
+
+  function triSVG(t, size, opts) {
+    const svg = el('svg', { width: size.w, height: size.h, viewBox: `0 0 ${size.w} ${size.h}`, overflow: 'visible' });
+    const lay = layoutTri(t, size);
+    if (lay.pin) {
+      el('line', { x1: size.w / 2 - 22, y1: 6, x2: size.w / 2 + 22, y2: 6, stroke: '#b9ad99', 'stroke-width': 3, 'stroke-linecap': 'round' }, svg);
+    }
+    const g = el('g', {}, svg);
+    drawEdges(g, lay.pts, t.sides, size === MINI ? 5 : 6, state.showLen);
+    if (lay.pin) {
+      el('circle', { cx: lay.pin.x, cy: lay.pin.y, r: 5, fill: '#555', stroke: '#fff', 'stroke-width': 1.5 }, svg);
+      if (opts && opts.swing && Math.abs(lay.swingFrom) > 0.5) swing(g, lay.pin, lay.swingFrom);
+    }
+    if (opts && opts.dots) {
+      lay.pts.forEach((p, i) => {
+        const on = t.hang === i;
+        el('circle', { cx: p.x, cy: p.y, r: 13, fill: on ? 'rgba(59,154,76,.45)' : 'rgba(244,163,0,.45)', stroke: on ? '#3b9a4c' : '#d98c00', 'stroke-width': 2, 'data-v': i }, svg);
+      });
+    }
+    return svg;
+  }
+
+  // つるした直後に、ゆれてから止まる
+  function swing(g, pin, from) {
+    const t0 = performance.now();
+    function step(now) {
+      const s = (now - t0) / 1000;
+      const a = from * Math.exp(-s * 2.2) * Math.cos(s * 7);
+      g.setAttribute('transform', `rotate(${a} ${pin.x} ${pin.y})`);
+      if (s < 2.5 && g.isConnected) requestAnimationFrame(step);
+      else g.removeAttribute('transform');
+    }
+    requestAnimationFrame(step);
+  }
+
+  // ---------- つくる：ストローの束 ----------
+  for (const c of L.COLORS) {
+    const b = document.createElement('button');
+    b.className = 'bundle'; b.dataset.color = c;
+    const len = L.LEN[c] * 12;
+    const svg = el('svg', { width: 130, height: 50 });
+    for (let i = 0; i < 5; i++) {
+      const y = 10 + i * 7, x = (130 - len) / 2 + (i % 2) * 3;
+      el('line', { x1: x, y1: y, x2: x + len, y2: y, stroke: HEX[c], 'stroke-width': 6, 'stroke-linecap': 'round' }, svg);
+    }
+    b.appendChild(svg);
+    const s = document.createElement('span'); s.textContent = L.COLOR_NAME[c];
+    b.appendChild(s);
+    b.addEventListener('pointerdown', (e) => onBundleDown(e, c));
+    $('bundles').appendChild(b);
+  }
+
+  document.querySelectorAll('#modes button').forEach((b) => b.addEventListener('click', () => {
+    if (state.buildMode === b.dataset.mode) return;
+    state.buildMode = b.dataset.mode; save();
+    resetBench(); renderMake();
+  }));
+
+  // ---------- つくる：作業台 ----------
+  // straw: { id, color, a:{x,y}, b:{x,y} } ／ joints: [ 'id:a', 'id:b' ] の組
+  let bench;
+  let sid = 0;
+  function resetBench() { bench = { straws: [], joints: [], done: null, busy: false, sel: [] }; }
+  resetBench();
+
+  const benchSvg = $('bench');
+  let BW = 600, BH = 400;
+  function measure() {
+    const r = benchSvg.getBoundingClientRect();
+    BW = Math.max(200, r.width); BH = Math.max(200, r.height);
+    benchSvg.setAttribute('viewBox', `0 0 ${BW} ${BH}`);
+  }
+  window.addEventListener('resize', () => { measure(); renderBench(); });
+
+  const sLen = (s) => L.LEN[s.color] * BS;
+  const key = (s, end) => `${s.id}:${end}`;
+  const strawById = (id) => bench.straws.find((s) => s.id === id);
+  function partnerKey(k) {
+    for (const j of bench.joints) { if (j[0] === k) return j[1]; if (j[1] === k) return j[0]; }
+    return null;
+  }
+  const isFree = (s, end) => partnerKey(key(s, end)) === null;
+  function parseKey(k) { const [id, end] = k.split(':'); return { s: strawById(Number(id)), end }; }
+  function component(s, without) {
+    const seen = new Set([s.id]);
+    const todo = [s];
+    while (todo.length) {
+      const cur = todo.pop();
+      for (const end of ['a', 'b']) {
+        const pk = partnerKey(key(cur, end));
+        if (!pk) continue;
+        const o = parseKey(pk).s;
+        if (o.id === without || seen.has(o.id)) continue;
+        seen.add(o.id); todo.push(o);
+      }
+    }
+    return [...seen].map(strawById);
+  }
+  function translate(straws, dx, dy) {
+    for (const s of straws) { s.a.x += dx; s.a.y += dy; s.b.x += dx; s.b.y += dy; }
+  }
+  function toBench(e) {
+    const r = benchSvg.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * (BW / r.width), y: (e.clientY - r.top) * (BH / r.height) };
+  }
+
+  function newStraw(color, center, angle) {
+    const len = L.LEN[color] * BS;
+    const dx = Math.cos(angle) * len / 2, dy = Math.sin(angle) * len / 2;
+    const s = { id: ++sid, color, a: { x: center.x - dx, y: center.y - dy }, b: { x: center.x + dx, y: center.y + dy } };
+    bench.straws.push(s);
+    return s;
+  }
+
+  let drag = null;
+
+  function onBundleDown(e, color) {
+    if (tab !== 'make' || bench.busy || bench.done) return;
+    if (state.triangles.length >= L.MAX_TRI) { flash('もう ならべられないよ。いらない三角形を けしてね。'); return; }
+    if (state.buildMode === 'select') { e.preventDefault(); selectStraw(color); return; }
+    if (bench.straws.length >= 3) { flash('ストローは3本までだよ。'); return; }
+    e.preventDefault();
+    measure();
+    const n = bench.straws.length;
+    const s = newStraw(color, { x: BW / 2, y: BH * 0.3 + n * 60 }, 0);
+    // 束からそのまま引っぱり出せる
+    drag = { type: 'new', straws: [s], last: toBench(e), startX: e.clientX, startY: e.clientY, moved: false };
+    renderBench();
+  }
+
+  benchSvg.addEventListener('pointerdown', (e) => {
+    if (state.buildMode !== 'finger' || bench.busy || bench.done) return;
+    const p = toBench(e);
+    let best = null;
+    for (const s of bench.straws) {
+      const vx = s.b.x - s.a.x, vy = s.b.y - s.a.y;
+      const L2 = vx * vx + vy * vy;
+      let t = ((p.x - s.a.x) * vx + (p.y - s.a.y) * vy) / L2;
+      t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(s.a.x + vx * t - p.x, s.a.y + vy * t - p.y);
+      if (d < 30 && (!best || d < best.d)) best = { s, t, d };
+    }
+    if (!best) return;
+    e.preventDefault();
+    const s = best.s;
+    if (best.t < 0.28 || best.t > 0.72) {
+      const end = best.t < 0.28 ? 'a' : 'b';
+      const pivot = end === 'a' ? 'b' : 'a';
+      // 動かす端につながっているストローは、いっしょに動く
+      const pk = partnerKey(key(s, end));
+      const carried = pk ? component(parseKey(pk).s, s.id) : [];
+      drag = { type: 'end', s, end, pivot, carried, last: p };
+      // 3本の鎖のはしを持ったときは、まん中のつなぎ目も ひじのように曲がる
+      const ppk = partnerKey(key(s, pivot));
+      if (!pk && ppk) {
+        const mid = parseKey(ppk);
+        const farEnd = mid.end === 'a' ? 'b' : 'a';
+        if (partnerKey(key(mid.s, farEnd))) drag.ik = { m: mid.s, elbowEnd: mid.end, baseEnd: farEnd };
+      }
+    } else {
+      drag = { type: 'body', straws: component(s), last: p };
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (cardDrag) { moveCardDrag(e); return; }
+    if (!drag) return;
+    const p = toBench(e);
+    if (drag.type === 'new' || drag.type === 'body') {
+      if (drag.type === 'new' && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 6) drag.moved = true;
+      if (drag.type === 'new' && !drag.moved) return;
+      if (drag.type === 'new' && drag.moved && !drag.centered) {
+        // 指の位置にストローの真ん中を合わせる
+        const s = drag.straws[0];
+        translate([s], p.x - (s.a.x + s.b.x) / 2, p.y - (s.a.y + s.b.y) / 2);
+        drag.centered = true;
+      } else {
+        translate(drag.straws, p.x - drag.last.x, p.y - drag.last.y);
+      }
+    } else if (drag.type === 'end' && drag.ik) {
+      const s = drag.s, m = drag.ik.m, Ls = sLen(s), Lm = sLen(m);
+      const J = m[drag.ik.baseEnd], oldElbow = m[drag.ik.elbowEnd];
+      let d = Math.hypot(p.x - J.x, p.y - J.y) || 1;
+      const ux = (p.x - J.x) / d, uy = (p.y - J.y) / d;
+      d = Math.max(Math.abs(Lm - Ls) + 1, Math.min(Lm + Ls - 1, d));
+      const a = (Lm * Lm - Ls * Ls + d * d) / (2 * d), h = Math.sqrt(Math.max(0, Lm * Lm - a * a));
+      const c1 = { x: J.x + ux * a - uy * h, y: J.y + uy * a + ux * h };
+      const c2 = { x: J.x + ux * a + uy * h, y: J.y + uy * a - ux * h };
+      const dd = (q) => Math.hypot(q.x - oldElbow.x, q.y - oldElbow.y);
+      const elbow = dd(c1) <= dd(c2) ? c1 : c2;
+      m[drag.ik.elbowEnd] = { ...elbow };
+      s[drag.pivot] = { ...elbow };
+      s[drag.end] = { x: J.x + ux * d, y: J.y + uy * d };
+    } else if (drag.type === 'end') {
+      const s = drag.s, pv = s[drag.pivot], len = sLen(s);
+      const d = Math.hypot(p.x - pv.x, p.y - pv.y) || 1;
+      const nx = pv.x + (p.x - pv.x) / d * len, ny = pv.y + (p.y - pv.y) / d * len;
+      const old = s[drag.end];
+      translate(drag.carried, nx - old.x, ny - old.y);
+      s[drag.end] = { x: nx, y: ny };
+    }
+    drag.last = p;
+    renderBench();
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (cardDrag) { endCardDrag(e); return; }
+    if (!drag) return;
+    const moved = drag.type === 'end' ? [drag.s, ...drag.carried] : drag.straws;
+    drag = null;
+    keepInside(component(moved[0]));
+    tryJoin(component(moved[0]));
+    renderBench();
+  });
+  window.addEventListener('pointercancel', () => { drag = null; if (cardDrag) cancelCardDrag(); });
+
+  function keepInside(straws) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const s of straws) for (const p of [s.a, s.b]) {
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+    }
+    const m = 12;
+    let dx = 0, dy = 0;
+    if (minX < m) dx = m - minX; else if (maxX > BW - m) dx = BW - m - maxX;
+    if (minY < m) dy = m - minY; else if (maxY > BH - m) dy = BH - m - maxY;
+    if (dx || dy) translate(straws, dx, dy);
+  }
+
+  function freeEnds(straws) {
+    const out = [];
+    for (const s of straws) for (const end of ['a', 'b']) if (isFree(s, end)) out.push({ s, end, p: s[end] });
+    return out;
+  }
+
+  function tryJoin(comp) {
+    const ids = new Set(comp.map((s) => s.id));
+    const mine = freeEnds(comp);
+    const others = freeEnds(bench.straws.filter((s) => !ids.has(s.id)));
+    let best = null;
+    for (const m of mine) for (const o of others) {
+      const d = Math.hypot(m.p.x - o.p.x, m.p.y - o.p.y);
+      if (d < SNAP && (!best || d < best.d)) best = { m, o, d };
+    }
+    if (best) {
+      translate(comp, best.o.p.x - best.m.p.x, best.o.p.y - best.m.p.y);
+      bench.joints.push([key(best.m.s, best.m.end), key(best.o.s, best.o.end)]);
+    }
+    // 3本がつながって、両はしが近ければ、とじて三角形にする
+    const all = component(comp[0]);
+    if (all.length === 3) {
+      const fe = freeEnds(all);
+      if (fe.length === 2 && Math.hypot(fe[0].p.x - fe[1].p.x, fe[0].p.y - fe[1].p.y) < CLOSE) closeTriangle(all, fe[0]);
+      else if (fe.length === 2) flash('はしと はしを 近づけて、とじよう。');
+    } else if (best) {
+      flash('つながった！');
+    }
+  }
+
+  function closeTriangle(straws, start) {
+    // 鎖の順番 P0-P1-P2-P3 にならべる
+    const chain = [];
+    let cur = start.s, from = start.end;
+    for (let i = 0; i < 3; i++) {
+      const to = from === 'a' ? 'b' : 'a';
+      chain.push({ s: cur, from, to });
+      if (i < 2) { const nx = parseKey(partnerKey(key(cur, to))); cur = nx.s; from = nx.end; }
+    }
+    const P = [chain[0].s[chain[0].from], chain[0].s[chain[0].to], chain[1].s[chain[1].to], chain[2].s[chain[2].to]];
+    const res = L.closeChain(P, chain.map((c) => c.s.color));
+    const V = L.placeClosed(res, BS);
+    const targets = chain.map((c, i) => ({ s: c.s, [c.from]: V[i], [c.to]: V[(i + 1) % 3] }));
+    bench.joints.push([key(chain[2].s, chain[2].to), key(chain[0].s, chain[0].from)]);
+    animateTo(targets, 350, () => finish(res.sides, res.rot));
+  }
+
+  function animateTo(targets, ms, done) {
+    bench.busy = true;
+    const from = targets.map((t) => ({ a: { ...t.s.a }, b: { ...t.s.b } }));
+    const t0 = performance.now();
+    function step(now) {
+      const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      targets.forEach((t, i) => {
+        for (const end of ['a', 'b']) {
+          t.s[end] = { x: from[i][end].x + (t[end].x - from[i][end].x) * e, y: from[i][end].y + (t[end].y - from[i][end].y) * e };
+        }
+      });
+      renderBench();
+      if (k < 1) requestAnimationFrame(step);
+      else { bench.busy = false; done(); }
+    }
+    requestAnimationFrame(step);
+  }
+
+  function finish(sides, rot) {
+    bench.done = { sides, rot };
+    flash('三角形ができた！');
+    renderMake();
+  }
+
+  // えらんで作る：1本目が下の辺、2本目が右の辺、3本目が左の辺
+  function selectStraw(color) {
+    if (bench.sel.length >= 3) return;
+    measure();
+    bench.sel.push(color);
+    const i = bench.sel.length - 1;
+    newStraw(color, { x: BW / 2, y: 50 + i * 46 }, 0);
+    renderMake();
+    if (bench.sel.length === 3) {
+      const sides = bench.sel.slice();
+      const v = L.triVerts(L.lensOf(sides)).map((p) => ({ x: p.x * BS, y: p.y * BS }));
+      const g = L.centroid(v);
+      const V = v.map((p) => ({ x: p.x - g.x + BW / 2, y: p.y - g.y + BH * 0.55 }));
+      const targets = bench.straws.map((s, k) => ({ s, a: V[k], b: V[(k + 1) % 3] }));
+      bench.joints = [[key(bench.straws[0], 'b'), key(bench.straws[1], 'a')], [key(bench.straws[1], 'b'), key(bench.straws[2], 'a')], [key(bench.straws[2], 'b'), key(bench.straws[0], 'a')]];
+      setTimeout(() => animateTo(targets, 700, () => finish(sides, 0)), 250);
+    }
+  }
+
+  $('undo').addEventListener('click', () => {
+    if (bench.busy || !bench.straws.length) return;
+    bench.done = null; // 最後に置いたストローをもどす
+    const s = bench.straws.pop();
+    bench.joints = bench.joints.filter((j) => !j.some((k) => k.startsWith(s.id + ':')));
+    if (state.buildMode === 'select') bench.sel.pop();
+    renderMake();
+  });
+  $('clear').addEventListener('click', () => { if (!bench.busy) { resetBench(); renderMake(); } });
+  $('place').addEventListener('click', () => {
+    if (!bench.done) return;
+    if (!L.addTriangle(state, bench.done.sides, bench.done.rot)) { flash('もう ならべられないよ。'); return; }
+    save();
+    resetBench();
+    renderMake();
+    const strip = $('strip'); strip.scrollLeft = strip.scrollWidth;
+    flash('ならべたよ。');
+  });
+
+  let flashMsg = null, flashTimer = null;
+  function flash(m) {
+    flashMsg = m; clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { flashMsg = null; renderMsg(); }, 1800);
+    renderMsg();
+  }
+  function renderMsg() {
+    let m;
+    if (state.triangles.length >= L.MAX_TRI && !bench.done) m = 'もう ならべられないよ。いらない三角形を けしてね。';
+    else if (flashMsg) m = flashMsg;
+    else if (bench.done) m = '「できた！ ならべる」をおそう。';
+    else if (state.buildMode === 'select') m = ['ストローを3本えらぼう。', 'あと2本えらぼう。', 'あと1本えらぼう。', ''][bench.sel.length];
+    else if (!bench.straws.length) m = 'ストローを台に出そう。';
+    else if (bench.straws.length < 3) m = 'はしと はしを 近づけて つなごう。';
+    else m = 'はしをもって まわせるよ。とじて三角形にしよう。';
+    $('msg').textContent = m;
+  }
+
+  function renderBench() {
+    benchSvg.innerHTML = '';
+    for (const s of bench.straws) {
+      el('line', { x1: s.a.x, y1: s.a.y, x2: s.b.x, y2: s.b.y, stroke: HEX[s.color], 'stroke-width': 13, 'stroke-linecap': 'round' }, benchSvg);
+      el('line', { x1: s.a.x, y1: s.a.y - 2, x2: s.b.x, y2: s.b.y - 2, stroke: '#fff', 'stroke-opacity': 0.35, 'stroke-width': 3, 'stroke-linecap': 'round' }, benchSvg);
+    }
+    for (const s of bench.straws) for (const end of ['a', 'b']) {
+      const p = s[end];
+      if (isFree(s, end)) {
+        if (state.buildMode === 'finger' && !bench.done) el('circle', { cx: p.x, cy: p.y, r: 9, fill: 'none', stroke: '#999', 'stroke-width': 2, 'stroke-dasharray': '3 3' }, benchSvg);
+      } else {
+        el('circle', { cx: p.x, cy: p.y, r: 6, fill: '#7a6a55' }, benchSvg);
+      }
+    }
+    if (state.showLen) {
+      for (const s of bench.straws) {
+        const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, d = Math.hypot(dx, dy) || 1;
+        let nx = -dy / d, ny = dx / d;
+        if (bench.done) { // 三角形の外がわに出す
+          const c = L.centroid(bench.straws.map((x) => x.a));
+          const mx = (s.a.x + s.b.x) / 2 - c.x, my = (s.a.y + s.b.y) / 2 - c.y;
+          if (nx * mx + ny * my < 0) { nx = -nx; ny = -ny; }
+        } else if (ny > 0) { nx = -nx; ny = -ny; }
+        const t = el('text', {
+          x: (s.a.x + s.b.x) / 2 + nx * 22, y: (s.a.y + s.b.y) / 2 + ny * 22, 'text-anchor': 'middle', 'dominant-baseline': 'central',
+          'font-size': 18, 'font-weight': 'bold', fill: '#333', stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke',
+        }, benchSvg);
+        t.textContent = L.LEN[s.color] + 'cm';
+      }
+    }
+    renderMsg();
+  }
+
+  function renderMake() {
+    document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === state.buildMode));
+    measure();
+    renderBench();
+    $('undo').disabled = !bench.straws.length || bench.busy;
+    $('clear').disabled = !bench.straws.length || bench.busy;
+    $('place').disabled = !bench.done || state.triangles.length >= L.MAX_TRI;
+    const full = state.triangles.length >= L.MAX_TRI;
+    document.querySelectorAll('.bundle').forEach((b) => { b.style.opacity = full ? 0.4 : 1; });
+    const strip = $('strip');
+    strip.innerHTML = '';
+    if (!state.triangles.length) {
+      strip.innerHTML = '<div class="empty">つくった三角形は、ここにならびます。</div>';
+    }
+    for (const t of state.triangles) {
+      const d = document.createElement('div');
+      d.className = 'mini';
+      d.appendChild(triSVG(t, MINI));
+      const x = document.createElement('button');
+      x.className = 'del'; x.textContent = '×'; x.setAttribute('aria-label', 'けす');
+      x.addEventListener('click', () => {
+        if (!confirm('この三角形を けしますか？')) return;
+        L.removeTriangle(state, t.id); save(); renderMake();
+      });
+      d.appendChild(x);
+      strip.appendChild(d);
+    }
+  }
+
+  // ---------- なかま分け ----------
+  function cardEl(t) {
+    const d = document.createElement('div');
+    d.className = 'card' + (selected === t.id ? ' sel' : '');
+    d.dataset.id = t.id;
+    const isSel = selected === t.id;
+    d.appendChild(triSVG(t, CARD, { dots: isSel && (picking || t.hang !== null), swing: swingId === t.id }));
+    d.addEventListener('pointerdown', (e) => startCardDrag(e, t.id, d));
+    return d;
+  }
+
+  function renderSort() {
+    const shelf = $('shelfCards');
+    shelf.innerHTML = '';
+    const ids = L.shelfIds(state);
+    if (!state.triangles.length) shelf.innerHTML = '<div class="note">まだ三角形がありません。<br>「つくる」で三角形をつくろう。</div>';
+    else if (!ids.length) shelf.innerHTML = '<div class="note">ぜんぶ 箱に入ったよ。</div>';
+    for (const id of ids) shelf.appendChild(cardEl(L.findTri(state, id)));
+
+    const boxes = $('boxes');
+    boxes.innerHTML = '';
+    for (const b of state.boxes) {
+      const box = document.createElement('div');
+      box.className = 'box'; box.dataset.drop = b.id;
+      const head = document.createElement('div'); head.className = 'boxhead';
+      const inp = document.createElement('input');
+      inp.value = b.name; inp.placeholder = 'なまえをつけよう'; inp.maxLength = 20;
+      inp.addEventListener('input', () => { L.renameBox(state, b.id, inp.value); save(); });
+      head.appendChild(inp);
+      if (state.boxes.length > 1) {
+        const x = document.createElement('button'); x.textContent = '×'; x.setAttribute('aria-label', '箱をけす');
+        x.addEventListener('click', () => {
+          if (!confirm('この箱を けしますか？\n中の三角形は「つくった三角形」にもどります。')) return;
+          L.removeBox(state, b.id); save(); renderSort();
+        });
+        head.appendChild(x);
+      }
+      box.appendChild(head);
+      const cards = document.createElement('div'); cards.className = 'cards';
+      for (const id of b.items) cards.appendChild(cardEl(L.findTri(state, id)));
+      box.appendChild(cards);
+      boxes.appendChild(box);
+    }
+    const add = document.createElement('button');
+    add.className = 'addbox'; add.textContent = '＋ 箱をふやす';
+    add.disabled = state.boxes.length >= L.MAX_BOX;
+    add.addEventListener('click', () => { if (L.addBox(state)) { save(); renderSort(); } });
+    boxes.appendChild(add);
+    swingId = null;
+    renderToolbar();
+  }
+
+  function renderToolbar() {
+    const tb = $('toolbar');
+    tb.innerHTML = '';
+    const t = selected && L.findTri(state, selected);
+    tb.classList.toggle('on', tab === 'sort' && !!t);
+    if (!t) return;
+    const btn = (label, fn, cls) => { const b = document.createElement('button'); b.className = 'btn' + (cls ? ' ' + cls : ''); b.textContent = label; b.addEventListener('click', fn); tb.appendChild(b); return b; };
+    if (picking) {
+      const h = document.createElement('span'); h.className = 'hint'; h.textContent = 'どの点で つるす？ 点をタップしよう';
+      tb.appendChild(h);
+      btn('やめる', () => { picking = false; renderSort(); });
+      return;
+    }
+    btn('↺ まわす', () => { L.rotateTri(state, t.id, -15); save(); renderSort(); });
+    btn('まわす ↻', () => { L.rotateTri(state, t.id, 15); save(); renderSort(); });
+    if (t.hang === null) btn('つるす', () => { picking = true; renderSort(); });
+    else btn('おろす', () => { L.setHang(state, t.id, null); save(); renderSort(); });
+    btn('けす', () => {
+      if (!confirm('この三角形を けしますか？')) return;
+      L.removeTriangle(state, t.id); selected = null; save(); renderSort();
     });
-  </script>
+    btn('とじる', () => { selected = null; picking = false; renderSort(); });
+  }
+
+  // カードをドラッグして箱へ。動かさずに はなすと「えらぶ」
+  let cardDrag = null;
+  function startCardDrag(e, id, node) {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    cardDrag = { id, node, x: e.clientX, y: e.clientY, ghost: null, target: e.target };
+  }
+  function dropTargetAt(x, y) {
+    const hit = document.elementFromPoint(x, y);
+    return hit ? hit.closest('[data-drop]') : null;
+  }
+  let overEl = null;
+  function moveCardDrag(e) {
+    const c = cardDrag;
+    if (!c.ghost) {
+      if (Math.hypot(e.clientX - c.x, e.clientY - c.y) < 8) return;
+      const r = c.node.getBoundingClientRect();
+      c.dx = c.x - r.left; c.dy = c.y - r.top;
+      c.ghost = c.node.cloneNode(true);
+      c.ghost.classList.add('ghost'); c.ghost.classList.remove('sel');
+      c.ghost.style.width = r.width + 'px';
+      document.body.appendChild(c.ghost);
+      c.node.classList.add('dragging');
+    }
+    c.ghost.style.left = (e.clientX - c.dx) + 'px';
+    c.ghost.style.top = (e.clientY - c.dy) + 'px';
+    const over = dropTargetAt(e.clientX, e.clientY);
+    if (over !== overEl) {
+      if (overEl) overEl.classList.remove('over');
+      overEl = over;
+      if (overEl) overEl.classList.add('over');
+    }
+  }
+  function endCardDrag(e) {
+    const c = cardDrag; cardDrag = null;
+    if (overEl) { overEl.classList.remove('over'); overEl = null; }
+    if (c.ghost) {
+      c.ghost.remove();
+      const over = dropTargetAt(e.clientX, e.clientY);
+      if (over) { L.moveTo(state, c.id, over.dataset.drop === 'shelf' ? null : over.dataset.drop); save(); }
+      renderSort();
+      return;
+    }
+    // タップ
+    const v = c.target && c.target.getAttribute && c.target.getAttribute('data-v');
+    if (selected === c.id && v !== null && v !== undefined && (picking || L.findTri(state, c.id).hang !== null)) {
+      L.setHang(state, c.id, Number(v));
+      picking = false; swingId = c.id; save();
+    } else if (selected === c.id) {
+      if (!picking) selected = null;
+    } else {
+      selected = c.id; picking = false;
+    }
+    renderSort();
+  }
+  function cancelCardDrag() {
+    if (cardDrag.ghost) cardDrag.ghost.remove();
+    cardDrag = null;
+    if (overEl) { overEl.classList.remove('over'); overEl = null; }
+    renderSort();
+  }
+
+  function renderAll() {
+    if (tab === 'make') renderMake(); else renderSort();
+    renderToolbar();
+  }
+
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  renderAll();
+})();
+</script>
 </body>
 </html>
